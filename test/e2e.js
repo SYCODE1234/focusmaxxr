@@ -57,20 +57,19 @@ const puppeteer = require('puppeteer-core');
     if (s.result) break;
   }
 
-  // Leaderboard: submit the endless score, expect it listed on the board screen
-  const canSubmit = await page.evaluate(() =>
-    !document.getElementById('submit-row').classList.contains('hidden'));
-  console.log('SUBMIT ROW VISIBLE:', canSubmit);
-  if (canSubmit) {
-    await page.type('#name-input', 'e2e-bot');
-    await page.click('#btn-submit');
-    await new Promise(r => setTimeout(r, 1500));
-    const board = await page.evaluate(() => ({
-      boardActive: document.getElementById('screen-board').classList.contains('active'),
-      entries: [...document.querySelectorAll('#board-list li')].map(li => li.textContent),
-    }));
-    console.log('BOARD', JSON.stringify(board));
-  }
+  // High scores: the endless run should be saved locally and shown on the board
+  const after = await page.evaluate(() => ({
+    note: document.getElementById('result-note').textContent,
+    stored: JSON.parse(localStorage.getItem('focusmaxxr-scores') || '[]').length,
+  }));
+  console.log('RESULT NOTE:', JSON.stringify(after));
+  await page.click('#btn-menu');
+  await page.click('#btn-board');
+  const board = await page.evaluate(() => ({
+    boardActive: document.getElementById('screen-board').classList.contains('active'),
+    entries: [...document.querySelectorAll('#board-list li')].map(li => li.textContent),
+  }));
+  console.log('BOARD', JSON.stringify(board));
   await browser.close();
   console.log('E2E DONE');
 })().catch(e => { console.error('SCRIPT ERROR', e); process.exit(1); });

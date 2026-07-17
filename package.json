@@ -5,8 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node local-server.js",
-    "test": "node test/e2e.js",
-    "deploy": "npx wrangler pages deploy"
+    "test": "node test/e2e.js"
   },
   "keywords": [],
   "author": "",

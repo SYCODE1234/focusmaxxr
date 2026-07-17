@@ -102,18 +102,8 @@
   .hidden { display: none !important; }
   #loading-msg { color: #888; letter-spacing: 0.1em; max-width: 520px; line-height: 1.5; }
 
-  #submit-row { display: flex; gap: 10px; align-items: center; }
-  #submit-row input {
-    background: #111;
-    border: 1px solid #444;
-    color: #eee;
-    font-size: 1rem;
-    padding: 12px 16px;
-    border-radius: 999px;
-    width: 200px;
-  }
-  #submit-row input:focus { outline: none; border-color: #fff; }
-  #submit-status { color: #888; min-height: 1.2em; font-size: 0.9rem; }
+  #result-note { color: #888; min-height: 1.2em; font-size: 0.95rem; letter-spacing: 0.06em; }
+  #result-note.best { color: #7dd87d; }
 
   #board-list {
     list-style: none;
@@ -136,13 +126,7 @@
     color: #666;
     min-width: 2ch;
   }
-  #board-list li .who {
-    flex: 1;
-    text-align: left;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+  #board-list li .who { flex: 1; text-align: left; color: #888; }
   #board-list li .score { color: #7dd87d; }
   #board-list li.me { background: rgba(255,255,255,0.07); }
   #board-empty { color: #666; }
@@ -171,7 +155,7 @@
   <div class="modes">
     <button id="btn-timed" class="primary">Timed Challenge</button>
     <button id="btn-endless">Endless Mode</button>
-    <button id="btn-board">Leaderboard</button>
+    <button id="btn-board">High Scores</button>
   </div>
 </div>
 
@@ -185,21 +169,17 @@
 <div id="screen-result" class="screen">
   <div id="result-title"></div>
   <div id="result-time"></div>
-  <div id="submit-row" class="hidden">
-    <input id="name-input" type="text" maxlength="20" placeholder="your name">
-    <button id="btn-submit" class="primary">Submit Score</button>
-  </div>
-  <div id="submit-status"></div>
+  <div id="result-note"></div>
   <div class="modes">
     <button id="btn-again" class="primary">Try Again</button>
     <button id="btn-menu">Menu</button>
   </div>
 </div>
 
-<!-- LEADERBOARD -->
+<!-- HIGH SCORES (stored locally in this browser) -->
 <div id="screen-board" class="screen">
-  <h1>Leaderboard</h1>
-  <p class="sub">Endless mode — longest stares</p>
+  <h1>High Scores</h1>
+  <p class="sub">Endless mode — your longest stares on this device</p>
   <ol id="board-list"></ol>
   <div class="modes">
     <button id="btn-board-menu">Menu</button>
@@ -231,7 +211,8 @@ import { FaceLandmarker, FilesetResolver } from './vendor/vision_bundle.mjs';
 const $ = id => document.getElementById(id);
 const screens = ['menu', 'loading', 'result', 'board'];
 const dot = $('dot'), calibMsg = $('calib-msg'), video = $('cam');
-const API = '/api';
+const SCORES_KEY = 'focusmaxxr-scores';
+const MAX_SCORES = 10;
 
 const state = {
   mode: null,
@@ -452,77 +433,68 @@ function endChallenge(success) {
   title.className = success ? 'success' : 'fail';
   $('result-time').textContent = formatTime(focusedMs);
 
-  // Endless scores can go on the leaderboard
-  state.lastScoreMs = Math.round(focusedMs);
-  const submittable = state.mode === 'endless' && focusedMs >= 1000;
-  $('submit-row').classList.toggle('hidden', !submittable);
-  $('btn-submit').disabled = false;
-  $('submit-status').textContent = '';
-  if (submittable) $('name-input').value = localStorage.getItem('focusmaxxr-name') || '';
+  // Endless runs are recorded as local high scores
+  const note = $('result-note');
+  note.textContent = '';
+  note.classList.remove('best');
+  if (state.mode === 'endless' && focusedMs >= 1000) {
+    const rank = saveScore(Math.round(focusedMs));
+    if (rank === 1) {
+      note.textContent = 'New personal best!';
+      note.classList.add('best');
+    } else if (rank) {
+      note.textContent = `#${rank} on your high scores`;
+    } else {
+      const best = loadScores()[0];
+      if (best) note.textContent = `Personal best: ${formatTime(best.ms)}`;
+    }
+  }
   showScreen('result');
 }
 
-// ---------- Leaderboard ----------
-function renderBoard(scores, highlight) {
+// ---------- Local high scores ----------
+function loadScores() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SCORES_KEY));
+    return Array.isArray(s) ? s : [];
+  } catch { return []; }
+}
+
+// Returns the score's 1-based rank if it made the list, else null
+function saveScore(ms) {
+  const scores = loadScores();
+  const entry = { ms, at: Date.now() };
+  scores.push(entry);
+  scores.sort((a, b) => b.ms - a.ms);
+  scores.length = Math.min(scores.length, MAX_SCORES);
+  try { localStorage.setItem(SCORES_KEY, JSON.stringify(scores)); } catch {}
+  const rank = scores.indexOf(entry) + 1;
+  return rank || null;
+}
+
+function openBoard(highlightAt) {
+  const scores = loadScores();
   const list = $('board-list');
   list.textContent = '';
   if (!scores.length) {
     const li = document.createElement('li');
     li.id = 'board-empty';
-    li.textContent = 'No scores yet — be the first.';
+    li.textContent = 'No scores yet — try Endless Mode.';
     list.appendChild(li);
-    return;
   }
   for (const s of scores) {
     const li = document.createElement('li');
     const who = document.createElement('span');
     who.className = 'who';
-    who.textContent = s.name;
+    who.textContent = new Date(s.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     const score = document.createElement('span');
     score.className = 'score';
     score.textContent = formatTime(s.ms);
     li.append(who, score);
-    if (highlight && s.name === highlight.name && s.ms === highlight.ms) li.classList.add('me');
+    if (highlightAt && s.at === highlightAt) li.classList.add('me');
     list.appendChild(li);
   }
-}
-
-async function openBoard(highlight) {
-  renderBoard([], null);
-  $('board-list').firstChild.textContent = 'Loading…';
   showScreen('board');
-  try {
-    const res = await fetch(API + '/scores');
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    renderBoard(data.scores || [], highlight);
-  } catch (e) {
-    $('board-list').textContent = '';
-    const li = document.createElement('li');
-    li.id = 'board-empty';
-    li.textContent = 'Leaderboard unavailable right now.';
-    $('board-list').appendChild(li);
-  }
-}
-
-async function submitScore() {
-  const name = ($('name-input').value.trim() || 'anonymous').slice(0, 20);
-  localStorage.setItem('focusmaxxr-name', name);
-  $('btn-submit').disabled = true;
-  $('submit-status').textContent = 'Submitting…';
-  try {
-    const res = await fetch(API + '/scores', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, ms: state.lastScoreMs }),
-    });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    $('submit-status').textContent = '';
-    await openBoard({ name, ms: state.lastScoreMs });
-  } catch (e) {
-    $('btn-submit').disabled = false;
-    $('submit-status').textContent = 'Could not submit — try again.';
-  }
 }
 
 function isLookingAway(g, b) {
@@ -628,7 +600,6 @@ $('btn-again').addEventListener('click', () => runChallenge(state.lastMode));
 $('btn-menu').addEventListener('click', () => showScreen('menu'));
 $('btn-board').addEventListener('click', () => openBoard(null));
 $('btn-board-menu').addEventListener('click', () => showScreen('menu'));
-$('btn-submit').addEventListener('click', submitScore);
 $('btn-loading-back').addEventListener('click', () => {
   $('btn-loading-back').classList.add('hidden');
   $('loading-msg').textContent = 'Starting eye tracker… allow camera access if prompted.';

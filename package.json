@@ -1,0 +1,21 @@
+{
+  "name": "focusmaxxr",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "start": "node local-server.js",
+    "test": "node test/e2e.js",
+    "deploy": "npx wrangler pages deploy"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^0.10.35"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^25.3.0"
+  }
+}

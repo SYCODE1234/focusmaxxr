@@ -72,16 +72,29 @@
     display: none;
   }
   #dot.visible { display: block; }
-  #dot.pulse { animation: pulse 4.5s ease-in-out infinite; }
+
+  /* Soft halo on a composited layer (opacity + transform only, no box-shadow
+     animation) so the pulse stays smooth. It scales with the dot. */
+  #dot::after {
+    content: '';
+    position: absolute;
+    inset: -28px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 70%);
+    opacity: 0;
+  }
+  #dot.pulse { animation: pulse 4.5s infinite; will-change: transform; }
+  #dot.pulse::after { animation: glow 4.5s infinite; will-change: opacity; }
+  /* Rise decelerates into the peak (long soft landing), fall starts gently */
   @keyframes pulse {
-    0%, 100% {
-      transform: translate(-50%, -50%) scale(0.65);
-      box-shadow: 0 0 8px 1px rgba(255,255,255,0.05);
-    }
-    50% {
-      transform: translate(-50%, -50%) scale(1.45);
-      box-shadow: 0 0 42px 12px rgba(255,255,255,0.3);
-    }
+    0%   { transform: translate(-50%, -50%) scale(0.65); animation-timing-function: cubic-bezier(0.3, 0.55, 0.25, 1); }
+    55%  { transform: translate(-50%, -50%) scale(1.45); animation-timing-function: cubic-bezier(0.6, 0, 0.65, 0.6); }
+    100% { transform: translate(-50%, -50%) scale(0.65); }
+  }
+  @keyframes glow {
+    0%   { opacity: 0; animation-timing-function: cubic-bezier(0.3, 0.55, 0.25, 1); }
+    55%  { opacity: 1; animation-timing-function: cubic-bezier(0.6, 0, 0.65, 0.6); }
+    100% { opacity: 0; }
   }
 
   #calib-msg {

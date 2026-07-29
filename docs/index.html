@@ -88,12 +88,12 @@
   /* Rise decelerates into the peak (long soft landing), fall starts gently */
   @keyframes pulse {
     0%   { transform: translate(-50%, -50%) scale(0.65); animation-timing-function: cubic-bezier(0.3, 0.55, 0.25, 1); }
-    55%  { transform: translate(-50%, -50%) scale(1.45); animation-timing-function: cubic-bezier(0.6, 0, 0.65, 0.6); }
+    55%  { transform: translate(-50%, -50%) scale(1.45); animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.55); }
     100% { transform: translate(-50%, -50%) scale(0.65); }
   }
   @keyframes glow {
     0%   { opacity: 0; animation-timing-function: cubic-bezier(0.3, 0.55, 0.25, 1); }
-    55%  { opacity: 1; animation-timing-function: cubic-bezier(0.6, 0, 0.65, 0.6); }
+    55%  { opacity: 1; animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.55); }
     100% { opacity: 0; }
   }
 
